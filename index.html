@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>micro:bit Bluetooth Explorer</title>
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom animations for the status pulse */
+        @keyframes pulse-green {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+        .status-connected { animation: pulse-green 2s infinite; }
+        
+        .hidden-panel { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200">
+        <!-- Header -->
+        <div class="bg-indigo-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold tracking-tight">micro:bit STEM Lab</h1>
+            <p class="text-indigo-100 text-sm mt-1">Live Sensor Telemetry</p>
+        </div>
+
+        <!-- Connection Area -->
+        <div class="p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col items-center">
+            <button id="connectBtn" class="bg-indigo-500 hover:bg-indigo-600 active:transform active:scale-95 transition-all text-white font-semibold py-3 px-8 rounded-full shadow-lg flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                </svg>
+                Connect to micro:bit
+            </button>
+            <div id="statusContainer" class="mt-4 flex items-center gap-2 text-slate-500 text-sm italic">
+                <span id="statusDot" class="h-3 w-3 rounded-full bg-slate-300"></span>
+                <span id="statusText">Disconnected</span>
+            </div>
+            
+            <!-- Troubleshooting Panel (Visible on error) -->
+            <div id="errorPanel" class="hidden-panel mt-4 p-4 bg-red-50 border border-red-100 rounded-xl text-xs text-red-700">
+                <p class="font-bold mb-1 underline">Security Block Detected</p>
+                <p>Browsers block Bluetooth in preview windows for security. To fix this, you must host this on <b>GitHub Pages</b> or <b>Localhost</b> via HTTPS.</p>
+                <button onclick="downloadSelf()" class="mt-2 text-indigo-600 font-bold hover:underline">Download index.html to your computer →</button>
+            </div>
+        </div>
+
+        <!-- Sensor Data Grid -->
+        <div class="p-6 grid grid-cols-1 gap-6">
+            <!-- Temperature Card -->
+            <div class="bg-orange-50 rounded-2xl p-5 border border-orange-100 flex items-center justify-between">
+                <div>
+                    <p class="text-orange-600 text-xs font-bold uppercase tracking-wider">Temperature</p>
+                    <p class="text-4xl font-black text-orange-900 mt-1"><span id="tempValue">--</span><span class="text-2xl font-normal">°C</span></p>
+                </div>
+                <div class="bg-orange-200/50 p-3 rounded-xl">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Accelerometer Card -->
+            <div class="bg-sky-50 rounded-2xl p-5 border border-sky-100">
+                <div class="flex items-center justify-between mb-4">
+                    <p class="text-sky-600 text-xs font-bold uppercase tracking-wider">Accelerometer (mG)</p>
+                    <div class="bg-sky-200/50 p-2 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="text-center bg-white rounded-lg p-2 border border-sky-100">
+                        <div class="text-[10px] text-slate-400 font-bold uppercase">X-Axis</div>
+                        <div id="accelX" class="text-lg font-bold text-sky-900 leading-tight">0</div>
+                    </div>
+                    <div class="text-center bg-white rounded-lg p-2 border border-sky-100">
+                        <div class="text-[10px] text-slate-400 font-bold uppercase">Y-Axis</div>
+                        <div id="accelY" class="text-lg font-bold text-sky-900 leading-tight">0</div>
+                    </div>
+                    <div class="text-center bg-white rounded-lg p-2 border border-sky-100">
+                        <div class="text-[10px] text-slate-400 font-bold uppercase">Z-Axis</div>
+                        <div id="accelZ" class="text-lg font-bold text-sky-900 leading-tight">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Console Log Area -->
+        <div class="p-4 bg-slate-900 text-emerald-400 font-mono text-[10px] h-24 overflow-y-auto">
+            <div id="log">Waiting for connection...</div>
+        </div>
+    </div>
+
+    <script>
+        const UART_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+        const UART_TX_CHARACTERISTIC_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+        const connectBtn = document.getElementById('connectBtn');
+        const statusText = document.getElementById('statusText');
+        const statusDot = document.getElementById('statusDot');
+        const logArea = document.getElementById('log');
+        const errorPanel = document.getElementById('errorPanel');
+
+        const tempDisplay = document.getElementById('tempValue');
+        const xDisplay = document.getElementById('accelX');
+        const yDisplay = document.getElementById('accelY');
+        const zDisplay = document.getElementById('accelZ');
+
+        let device = null;
+        let decoder = new TextDecoder();
+        let buffer = ""; 
+
+        function updateLog(msg) {
+            const time = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
+            logArea.innerHTML = `[${time}] ${msg}<br>` + logArea.innerHTML;
+        }
+
+        async function onConnectClick() {
+            errorPanel.style.display = 'none'; 
+            
+            try {
+                if (!navigator.bluetooth) {
+                    throw new Error("Web Bluetooth is not supported in this browser (needs HTTPS).");
+                }
+
+                updateLog("Requesting device...");
+                device = await navigator.bluetooth.requestDevice({
+                    filters: [{ namePrefix: 'BBC micro:bit' }],
+                    optionalServices: [UART_SERVICE_UUID]
+                });
+
+                updateLog("Connecting to GATT Server...");
+                const server = await device.gatt.connect();
+
+                updateLog("Getting UART Service...");
+                const service = await server.getPrimaryService(UART_SERVICE_UUID);
+
+                updateLog("Accessing TX Characteristic...");
+                const txChar = await service.getCharacteristic(UART_TX_CHARACTERISTIC_UUID);
+
+                await txChar.startNotifications();
+                txChar.addEventListener('characteristicvaluechanged', (event) => {
+                    const chunk = decoder.decode(event.target.value);
+                    buffer += chunk;
+
+                    if (buffer.includes('\n')) {
+                        const lines = buffer.split('\n');
+                        buffer = lines.pop(); 
+
+                        lines.forEach(line => {
+                            if (line.trim()) {
+                                parseData(line.trim());
+                            }
+                        });
+                    }
+                });
+
+                statusText.innerText = "Connected";
+                statusDot.classList.remove('bg-slate-300', 'bg-red-500');
+                statusDot.classList.add('bg-green-500', 'status-connected');
+                connectBtn.disabled = true;
+                updateLog("Dashboard active!");
+
+                device.addEventListener('gattserverdisconnected', () => {
+                    statusText.innerText = "Disconnected";
+                    statusDot.classList.remove('bg-green-500', 'status-connected');
+                    statusDot.classList.add('bg-red-500');
+                    connectBtn.disabled = false;
+                    updateLog("Device disconnected.");
+                });
+
+            } catch (error) {
+                console.error(error);
+                if (error.name === 'SecurityError' || error.message.includes('permissions policy')) {
+                    errorPanel.style.display = 'block';
+                }
+                updateLog(`Error: ${error.message}`);
+            }
+        }
+
+        function downloadSelf() {
+            const blob = new Blob([document.documentElement.outerHTML], {type: 'text/html'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'index.html';
+            a.click();
+        }
+
+        connectBtn.addEventListener('click', onConnectClick);
+
+        function parseData(str) {
+            const parts = str.split(',');
+            if (parts.length === 4) {
+                tempDisplay.innerText = parts[0];
+                xDisplay.innerText = parts[1];
+                yDisplay.innerText = parts[2];
+                zDisplay.innerText = parts[3];
+            }
+        }
+    </script>
+</body>
+</html>
